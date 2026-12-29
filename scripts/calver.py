@@ -44,14 +44,25 @@ def release_version(timestamp, sha):
     return f"v{day}" + (f".{next_number}" if next_number > 1 else "")
 
 
+def latest_for_commit(previous_tag, target_sha):
+    previous = git("rev-parse", "--verify", f"refs/tags/{previous_tag}^{{commit}}")
+    target = git("rev-parse", "--verify", f"{target_sha}^{{commit}}")
+    result = subprocess.run(["git", "merge-base", "--is-ancestor", previous, target])
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    return result.returncode == 0
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("kind", choices=("release", "image"))
+    parser.add_argument("kind", choices=("release", "image", "latest"))
     parser.add_argument("timestamp")
     parser.add_argument("ref_or_run")
     args = parser.parse_args()
     if args.kind == "release":
         print(release_version(args.timestamp, args.ref_or_run))
+    elif args.kind == "latest":
+        print(str(latest_for_commit(args.timestamp, args.ref_or_run)).lower())
     else:
         primary, legacy = image_version(args.timestamp, args.ref_or_run)
         print(f"version={primary}")

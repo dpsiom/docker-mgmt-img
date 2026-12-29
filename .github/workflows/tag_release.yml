@@ -45,9 +45,16 @@ jobs:
             echo "Release $tag already exists; retaining it."
             exit 0
           fi
-          # Never re-point Latest to a historical commit during a delayed retry.
-          latest=false
-          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$TARGET_SHA" ]; then
+          # Compare to the current published release, not the branch tip:
+          # README-only pushes don't trigger a release, but must not prevent a
+          # legitimate newer release from becoming Latest.
+          if latest_tag=$(gh release view --json tagName --jq .tagName); then
+            latest=$(python3 scripts/calver.py latest "$latest_tag" "$TARGET_SHA")
+          else
+            # A brand-new repository may not have a published release yet.
+            # Fail closed if history exists but the Latest lookup failed.
+            published=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)
+            test "$published" = 0
             latest=true
           fi
           gh release create "$tag" --verify-tag --title "Release $tag" --generate-notes --latest="$latest"

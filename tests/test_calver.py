@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -40,6 +39,16 @@ class CalVerTests(unittest.TestCase):
         self.assertEqual(self.cmd("release", self.timestamp, third), "v2027.01.02.3")
         self.assertEqual(self.cmd("release", "2027-01-03T01:00:00Z", second), "v2027.01.02.2")
         self.assertEqual(self.cmd("release", "2027-01-03T01:00:00Z", third), "v2027.01.03")
+
+    def test_latest_tracks_last_release_not_branch_tip(self):
+        self.git("commit", "--allow-empty", "-qm", "code change")
+        second = self.git("rev-parse", "HEAD")
+        self.git("commit", "--allow-empty", "-qm", "README only")
+        # A newer release still goes Latest even if a README-only commit
+        # arrived during publication and changed the branch tip.
+        self.assertEqual(self.cmd("latest", "v0.0.23", second), "true")
+        self.git("tag", "v2027.01.02", second)
+        self.assertEqual(self.cmd("latest", "v2027.01.02", self.first), "false")
 
     def test_image_legacy_and_unique_retry_stable(self):
         value = self.cmd("image", self.timestamp, "42")
