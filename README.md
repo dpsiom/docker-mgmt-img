@@ -63,3 +63,12 @@ If it isn’t running then start and attach: </br>
     docker start -a -i <container_name>
 
 </br>
+
+## Release versions
+
+Automated GitHub releases use UTC calendar dates, such as `v2027.01.02`;
+additional releases on the same day use `v2027.01.02.2`, etc. Existing tags
+and releases remain unchanged. Container tags use the UTC workflow-run date
+and run number (e.g. `2027.01.02.42`) and retain a compatible compact alias
+(`20270102-42`), plus `latest` and the source `sha-…` tag. Retries reuse
+their version rather than allocating a new tag.

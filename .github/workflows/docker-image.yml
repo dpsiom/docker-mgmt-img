@@ -8,7 +8,12 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
 
 jobs:
 
@@ -17,19 +22,20 @@ jobs:
 
     steps:
 
-    - name: Set version tag
-      id: vars
-      run: |
-        DATE_TAG=$(date +'%Y%m%d')
-        # Find the number of builds for today; GITHUB_RUN_NUMBER is unique per workflow, but you may want continuity across the repo
-        BUILD_NUMBER=$( (git tag --list "${DATE_TAG}-*" | wc -l) || echo "0" )
-        BUILD_NUMBER=$((BUILD_NUMBER + 1))
-        VERSION_TAG="${DATE_TAG}-${BUILD_NUMBER}"
-        echo "VERSION_TAG=$VERSION_TAG" >> $GITHUB_ENV
-        echo "::set-output name=version::$VERSION_TAG"
-    
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7.0.1
+
+    - name: Verify calendar resolver
+      run: python3 -m unittest discover -s tests -v
+
+    - name: Set calendar version tags
+      id: vars
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        created_at=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+        python3 scripts/calver.py image "$created_at" "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -53,5 +59,7 @@ jobs:
         tags: |
           ghcr.io/${{ github.repository }}:latest
           ghcr.io/${{ github.repository }}:${{ steps.vars.outputs.version }}
+          ghcr.io/${{ github.repository }}:${{ steps.vars.outputs.legacy_version }}
+          ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
         provenance: false  # disables attestations
         sbom: false        # disables SBOM
